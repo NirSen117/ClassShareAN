@@ -1,0 +1,31 @@
+TECHNICAL ARCHITECTURE EXPLANATION: CLASSSHARELM ANDROID WRAPPER
+
+1. ARCHITECTURAL OVERVIEW
+The application is built on the Model-View-Controller (MVC) pattern where MainActivity acts as both the Controller and the View container. It extends 'AppCompatActivity', ensuring compatibility with modern Android Jetpack libraries while supporting older API levels (down to API 24).
+
+2. COMPONENT INITIALIZATION (lateinit var)
+The 'webView' is declared using Kotlin's 'lateinit' modifier. This is a non-null promise to the compiler. Since the WebView requires an Activity Context, it cannot be instantiated until 'onCreate()'. Using 'lateinit' avoids the overhead of null-checking (WebView?) throughout the class lifecycle.
+
+3. PROGRAMMATIC VIEW INJECTION
+Instead of inflating an XML layout (setContentView(R.layout.activity_main)), the WebView is instantiated programmatically: 'webView = WebView(this)'. This reduces inflation time and ensures the browser engine has direct, unmediated access to the window surface.
+
+4. BROWSER ENGINE CONFIGURATION (WebSettings)
+The engine is configured via the 'WebSettings' object:
+- javaScriptEnabled: Crucial for Hugging Face Spaces (Gradio/Streamlit), which are client-side heavy.
+- domStorageEnabled: Enables HTML5 local storage, allowing the web app to save session data and state.
+- loadWithOverviewMode & useWideViewPort: These control the 'Viewport meta tag' handling. They force the WebView to render at a high resolution and then scale down to fit the physical screen width, preventing the "mobile-zoom" bug.
+
+5. REQUEST INTERCEPTION (WebViewClient)
+The 'WebViewClient' is the gatekeeper of navigation. By overriding 'shouldOverrideUrlLoading', we tell Android to handle all URL transitions within the current WebView rather than handing them off to the system browser (Chrome). Using 'WebResourceRequest' ensures compatibility with modern security standards.
+
+6. MODERN NAVIGATION HOOKS (OnBackPressedDispatcher)
+Legacy apps use 'onBackPressed()', which is now deprecated. This app uses the 'OnBackPressedDispatcher' with an 'OnBackPressedCallback'.
+- Logic: When the user presses 'Back', the callback intercepts the event.
+- If 'webView.canGoBack()' is true, we traverse the internal browser history.
+- If false (we are on the landing page), we momentarily disable the callback and trigger the dispatcher's default behavior, which safely finishes the Activity and exits the app.
+
+7. INFRASTRUCTURE (Manifest & Gradle)
+- INTERNET Permission: Declared in AndroidManifest.xml to allow the socket connection to Hugging Face.
+- usesCleartextTraffic: Enabled to allow HTTP testing, though the target URL is HTTPS.
+- AndroidX & Jetifier: Enabled in gradle.properties to ensure modern libraries (like the Back Navigation dispatcher) work with legacy support libraries.
+- Gradle Wrapper: Upgraded to 8.5 to support Java 21 and AGP 8.1.1.
